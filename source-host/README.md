@@ -40,7 +40,9 @@ section 7), not built yet.
   under the container's conventional system binary directories, so the
   vault can reapply them locally after its own rsync pull (which doesn't
   preserve them - see `pull-backup-threat-model.md`'s capabilities section
-  for why `rsync -X` can't be used for this instead). Read-only, no-ops
+  for why `rsync -X` can't be used for this instead). Same `nsenter`
+  fallback as `pre-snapshot.sh`/`snapshot-db.sh`, for the same reason.
+  Read-only, no-ops
   (produces no output) if the container has no capability-bearing files -
   that's a normal case, not an error.
 - **`restore-after-backup.sh`** - cleanup, always run by the vault's
