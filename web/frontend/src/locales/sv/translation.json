@@ -72,6 +72,17 @@
     "ransomwareThresholdLabel": "Eget tröskelvärde (antal ändrade poster)",
     "ransomwareThresholdPlaceholder": "standard",
     "ransomwareThresholdZeroHint": "0 stänger av ransomware-kontrollen helt för den här containern.",
+    "downtimeSet": "Sätt downtime",
+    "downtimeClear": "Avsluta downtime",
+    "downtimeActiveUntil": "Downtime aktiverat till {{until}} - larm (Pushover/Slack/e-post) och den högljudda statusbannern är dämpade för den här servern tills dess. Pullar fortsätter som vanligt i bakgrunden.",
+    "downtimeModalTitle": "Sätt downtime",
+    "downtimeHint": "Dämpar larm och den högljudda statusbannern för den här servern fram till angiven tidpunkt - ändrar inte den faktiska statusen för containrarna, och stoppar inte pull-försöken (de fortsätter och självläker om servern kommer tillbaka tidigare).",
+    "downtimeUntilLabel": "Till och med",
+    "downtimeReasonLabel": "Anledning (valfritt)",
+    "downtimeReasonPlaceholder": "t.ex. planerat underhåll, känd nätverksavbrott",
+    "downtimeSave": "Spara",
+    "downtimeUntilRequired": "Ange en sluttid.",
+    "downtimeUntilFuture": "Sluttiden måste vara i framtiden.",
     "ransomwareThresholdInvalid": "Ange ett heltal, eller lämna tomt för standardvärdet.",
     "ransomwareThresholdSave": "Spara",
     "ransomwareThresholdReset": "Återställ till standard"
@@ -236,6 +247,22 @@
       "graceTitle": "Startsträcka för ransomware-kontrollen",
       "graceHint": "Kontrollen ovan hoppas över för en containers första N pullar - en nyskapad container fylls ofta med filer under sina första körningar, vilket annars skulle trippa tröskeln på helt legitim grund. Kontrollen börjar alltså från pull nr N+1.",
       "graceLabel": "Antal pullar innan kontrollen börjar"
+    },
+    "publicApi": {
+      "title": "Publik downtime-API",
+      "description": "Låter ett externt övervakningssystem (Naemon eller annat) fråga vilka källservrar som just nu har ett aktivt downtime-fönster satt, utan att behöva logga in. Avstängt som förval.",
+      "mode": {
+        "closed": "Stängt",
+        "key": "Nyckel krävs",
+        "open": "Öppet för alla",
+        "closedHint": "Ingen kan fråga - endpointen svarar alltid 404.",
+        "keyHint": "Kräver att anroparen skickar med rätt nyckel i headern X-API-Key.",
+        "openHint": "Vem som helst med nätverksåtkomst till valvet kan fråga, utan nyckel. Bara rimligt på en LAN-only-installation utan åtkomst från publika internet."
+      },
+      "generate": "Generera nyckel",
+      "regenerate": "Generera ny nyckel",
+      "shownOnce": "Den här nyckeln visas bara nu - kopiera den direkt. Servern sparar bara en hash, inte nyckeln själv, så den kan inte visas igen senare.",
+      "keySet": "En nyckel är satt (visas inte igen - generera en ny om den tappats bort)."
     },
     "audit": {
       "title": "Revisionslogg",

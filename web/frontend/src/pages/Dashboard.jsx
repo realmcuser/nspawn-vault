@@ -104,7 +104,9 @@ const Dashboard = () => {
                   <td className="px-4 py-3 font-mono">{h.host}</td>
                   <td className="px-4 py-3">{h.container_count}</td>
                   <td className="px-4 py-3">{formatTimestamp(h.last_pull_ts)}</td>
-                  <td className="px-4 py-3"><StatusBadge status={h.pull_running ? 'running' : h.status} /></td>
+                  <td className="px-4 py-3">
+                    <StatusBadge status={h.pull_running ? 'running' : h.downtime ? 'downtime' : h.status} />
+                  </td>
                   <td className="px-4 py-3 font-mono text-text-muted">
                     {h.pool_dataset} ({formatBytes(h.pool_used_bytes)})
                   </td>

@@ -1,11 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { ArrowLeft, Archive, Database, Play, Loader2, Check, Download, FolderOpen, Gauge } from 'lucide-react';
+import { ArrowLeft, Archive, Database, Play, Loader2, Check, Download, FolderOpen, Gauge, MoonStar, X } from 'lucide-react';
 import {
   fetchHostDetail, fetchContainerLog, triggerHostPull,
   fetchContainerSnapshots, buildContainerDownloadUrl, acknowledgeRansomware,
-  updateContainerRansomwareThreshold,
+  updateContainerRansomwareThreshold, setHostDowntime, clearHostDowntime,
 } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import StatusBadge from '../components/StatusBadge';
@@ -29,6 +29,8 @@ const HostDetail = () => {
   const [acking, setAcking] = useState(null); // container name currently being acknowledged
   const [ackResult, setAckResult] = useState(null); // { container, success, message }
   const [thresholdModal, setThresholdModal] = useState(null); // { container, value, saving, error }
+  const [downtimeModal, setDowntimeModal] = useState(null); // { until, reason, saving, error }
+  const [clearingDowntime, setClearingDowntime] = useState(false);
 
   useEffect(() => {
     fetchHostDetail(host)
@@ -133,6 +135,52 @@ const HostDetail = () => {
     }
   };
 
+  const openDowntimeModal = () => {
+    // Local wall-clock default two hours out, formatted for
+    // <input type="datetime-local"> (no seconds/timezone in its value).
+    const d = new Date(Date.now() + 2 * 60 * 60 * 1000);
+    d.setSeconds(0, 0);
+    const pad = (n) => String(n).padStart(2, '0');
+    const localValue = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    setDowntimeModal({ until: localValue, reason: '', saving: false, error: null });
+  };
+
+  const handleSaveDowntime = async () => {
+    if (!downtimeModal) return;
+    if (!downtimeModal.until) {
+      setDowntimeModal((p) => ({ ...p, error: t('host.downtimeUntilRequired') }));
+      return;
+    }
+    const untilDate = new Date(downtimeModal.until);
+    if (Number.isNaN(untilDate.getTime()) || untilDate <= new Date()) {
+      setDowntimeModal((p) => ({ ...p, error: t('host.downtimeUntilFuture') }));
+      return;
+    }
+    setDowntimeModal((p) => ({ ...p, saving: true, error: null }));
+    try {
+      // .toISOString() turns the browser-local wall-clock time into an
+      // absolute UTC instant - removes any ambiguity about which
+      // timezone's "until" is meant, both here and in the stored file.
+      await setHostDowntime(host, untilDate.toISOString(), downtimeModal.reason);
+      const fresh = await fetchHostDetail(host);
+      setDetail(fresh);
+      setDowntimeModal(null);
+    } catch (err) {
+      setDowntimeModal((p) => ({ ...p, saving: false, error: err.message }));
+    }
+  };
+
+  const handleClearDowntime = async () => {
+    setClearingDowntime(true);
+    try {
+      await clearHostDowntime(host);
+      const fresh = await fetchHostDetail(host);
+      setDetail(fresh);
+    } finally {
+      setClearingDowntime(false);
+    }
+  };
+
   return (
     <div>
       <Link to="/" className="inline-flex items-center gap-2 text-text-muted hover:text-primary text-sm mb-4 transition-colors">
@@ -156,16 +204,46 @@ const HostDetail = () => {
               {triggerResult.message}
             </div>
           )}
+          {detail?.downtime && (
+            <div className="mt-3 p-3 rounded-lg text-sm flex items-start gap-2 bg-blue-500/10 border border-blue-500/20 text-blue-400">
+              <MoonStar className="w-4 h-4 shrink-0 mt-0.5" />
+              <div>
+                <p>{t('host.downtimeActiveUntil', { until: formatTimestamp(detail.downtime.until) })}</p>
+                {detail.downtime.reason && <p className="text-blue-400/80 mt-0.5">{detail.downtime.reason}</p>}
+                {isAdmin && (
+                  <button
+                    onClick={handleClearDowntime}
+                    disabled={clearingDowntime}
+                    className="mt-1.5 inline-flex items-center gap-1 px-2 py-1 bg-surface-hover hover:bg-border disabled:opacity-50 text-text rounded text-xs font-medium transition-colors"
+                  >
+                    {clearingDowntime ? <Loader2 className="w-3 h-3 animate-spin" /> : <X className="w-3 h-3" />}
+                    {t('host.downtimeClear')}
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
         </div>
         {isAdmin && detail && (
-          <button
-            onClick={handleTriggerPull}
-            disabled={triggering}
-            className="flex items-center gap-2 px-4 py-2 bg-primary hover:bg-primary-hover text-white rounded-lg text-sm font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed shrink-0"
-          >
-            {triggering ? <Loader2 className="w-4 h-4 animate-spin" /> : <Play className="w-4 h-4" />}
-            {t('host.runNow')}
-          </button>
+          <div className="flex items-center gap-2 shrink-0">
+            {!detail.downtime && (
+              <button
+                onClick={openDowntimeModal}
+                className="flex items-center gap-2 px-4 py-2 bg-surface-hover hover:bg-border text-text rounded-lg text-sm font-medium transition-colors"
+              >
+                <MoonStar className="w-4 h-4" />
+                {t('host.downtimeSet')}
+              </button>
+            )}
+            <button
+              onClick={handleTriggerPull}
+              disabled={triggering}
+              className="flex items-center gap-2 px-4 py-2 bg-primary hover:bg-primary-hover text-white rounded-lg text-sm font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              {triggering ? <Loader2 className="w-4 h-4 animate-spin" /> : <Play className="w-4 h-4" />}
+              {t('host.runNow')}
+            </button>
+          </div>
         )}
       </div>
 
@@ -436,6 +514,42 @@ const HostDetail = () => {
                 {t('host.ransomwareThresholdReset')}
               </button>
             </div>
+          </div>
+        </Modal>
+      )}
+
+      {downtimeModal && (
+        <Modal title={t('host.downtimeModalTitle')} onClose={() => setDowntimeModal(null)}>
+          <div className="space-y-4">
+            <p className="text-sm text-text-muted">{t('host.downtimeHint')}</p>
+            <div>
+              <label className="block text-sm text-text-muted mb-1">{t('host.downtimeUntilLabel')}</label>
+              <input
+                type="datetime-local"
+                value={downtimeModal.until}
+                onChange={(e) => setDowntimeModal((p) => ({ ...p, until: e.target.value, error: null }))}
+                className="w-full bg-background border border-border rounded px-3 py-2 text-text text-sm focus:outline-none focus:border-primary"
+              />
+            </div>
+            <div>
+              <label className="block text-sm text-text-muted mb-1">{t('host.downtimeReasonLabel')}</label>
+              <input
+                type="text"
+                value={downtimeModal.reason}
+                onChange={(e) => setDowntimeModal((p) => ({ ...p, reason: e.target.value }))}
+                placeholder={t('host.downtimeReasonPlaceholder')}
+                className="w-full bg-background border border-border rounded px-3 py-2 text-text text-sm focus:outline-none focus:border-primary"
+              />
+            </div>
+            {downtimeModal.error && <p className="text-red-400 text-sm">{downtimeModal.error}</p>}
+            <button
+              onClick={handleSaveDowntime}
+              disabled={downtimeModal.saving}
+              className="flex items-center gap-2 px-4 py-2 bg-primary hover:bg-primary-hover disabled:opacity-50 text-white rounded-lg text-sm font-medium transition-colors"
+            >
+              {downtimeModal.saving && <Loader2 className="w-4 h-4 animate-spin" />}
+              {t('host.downtimeSave')}
+            </button>
           </div>
         </Modal>
       )}

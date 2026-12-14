@@ -340,6 +340,54 @@ export async function updateContainerRansomwareThreshold(host, container, thresh
   return response.json();
 }
 
+// Declares a maintenance window for a host known to be down - suppresses
+// outbound alerts and the dashboard's loud stale banner for it until
+// `until` (ISO-8601, mandatory), without stopping pull attempts.
+export async function setHostDowntime(host, until, reason = '') {
+  const response = await fetchWithAuth(`/api/admin/hosts/${encodeURIComponent(host)}/downtime`, {
+    method: 'PUT',
+    body: JSON.stringify({ until, reason }),
+  });
+  if (!response.ok) {
+    const error = await response.json().catch(() => ({}));
+    throw new Error(error.detail || 'Failed to set downtime');
+  }
+  return response.json();
+}
+
+export async function clearHostDowntime(host) {
+  const response = await fetchWithAuth(`/api/admin/hosts/${encodeURIComponent(host)}/downtime`, {
+    method: 'DELETE',
+  });
+  if (!response.ok) {
+    const error = await response.json().catch(() => ({}));
+    throw new Error(error.detail || 'Failed to clear downtime');
+  }
+  return response.json();
+}
+
+// Settings for GET /api/public/downtime, the unauthenticated-by-default-off
+// endpoint external monitoring tools can poll for active downtime windows.
+export async function fetchPublicApiSettings() {
+  const response = await fetchWithAuth('/api/admin/settings/public-api');
+  if (!response.ok) throw new Error('Failed to load public API settings');
+  return response.json();
+}
+
+// regenerate=true returns a one-time `api_key` field in the raw - it is
+// never retrievable again after this response, only a hash is stored.
+export async function updatePublicApiSettings(mode, regenerate = false) {
+  const response = await fetchWithAuth('/api/admin/settings/public-api', {
+    method: 'PUT',
+    body: JSON.stringify({ mode, regenerate }),
+  });
+  if (!response.ok) {
+    const error = await response.json().catch(() => ({}));
+    throw new Error(error.detail || 'Failed to update public API settings');
+  }
+  return response.json();
+}
+
 // Guided setup for one "extra path" (bind-mounted-storage.md): generates a
 // brand-new, dedicated SSH key server-side and returns the
 // authorized_keys line to paste onto the SOURCE host - this call never

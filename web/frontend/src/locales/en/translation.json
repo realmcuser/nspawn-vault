@@ -72,6 +72,17 @@
     "ransomwareThresholdLabel": "Custom threshold (changed-entry count)",
     "ransomwareThresholdPlaceholder": "default",
     "ransomwareThresholdZeroHint": "0 disables the ransomware check entirely for this container.",
+    "downtimeSet": "Set downtime",
+    "downtimeClear": "End downtime",
+    "downtimeActiveUntil": "Downtime active until {{until}} - alerts (Pushover/Slack/email) and the loud status banner are muted for this host until then. Pulls keep running as normal in the background.",
+    "downtimeModalTitle": "Set downtime",
+    "downtimeHint": "Mutes alerts and the loud status banner for this host until the given time - doesn't change the containers' actual status, and doesn't stop pull attempts (they keep running and self-heal if the host comes back early).",
+    "downtimeUntilLabel": "Until",
+    "downtimeReasonLabel": "Reason (optional)",
+    "downtimeReasonPlaceholder": "e.g. planned maintenance, known network outage",
+    "downtimeSave": "Save",
+    "downtimeUntilRequired": "Enter an end time.",
+    "downtimeUntilFuture": "The end time must be in the future.",
     "ransomwareThresholdInvalid": "Enter a whole number, or leave blank for the default.",
     "ransomwareThresholdSave": "Save",
     "ransomwareThresholdReset": "Reset to default"
@@ -236,6 +247,22 @@
       "graceTitle": "Ransomware check grace period",
       "graceHint": "The check above is skipped for a container's first N pulls - a newly created container is often actively populated with files during its first few runs, which would otherwise trip the threshold on entirely legitimate grounds. The check starts from pull N+1 onward.",
       "graceLabel": "Pulls before the check starts"
+    },
+    "publicApi": {
+      "title": "Public downtime API",
+      "description": "Lets an external monitoring tool (Naemon or anything else) ask which source hosts currently have an active downtime window set, without needing to log in. Closed by default.",
+      "mode": {
+        "closed": "Closed",
+        "key": "Key required",
+        "open": "Open to anyone",
+        "closedHint": "Nobody can ask - the endpoint always returns 404.",
+        "keyHint": "Requires the caller to send the correct key in the X-API-Key header.",
+        "openHint": "Anyone with network access to the vault can ask, no key needed. Only reasonable on a LAN-only deployment with no access from the public internet."
+      },
+      "generate": "Generate key",
+      "regenerate": "Generate new key",
+      "shownOnce": "This key is only shown now - copy it right away. The server only stores a hash, not the key itself, so it can't be shown again later.",
+      "keySet": "A key is set (not shown again - generate a new one if it was lost)."
     },
     "audit": {
       "title": "Audit Log",

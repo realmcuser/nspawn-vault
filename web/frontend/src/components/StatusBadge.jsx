@@ -8,6 +8,7 @@ const STYLES = {
   unknown: 'bg-slate-500/10 text-slate-400',
   unreadable: 'bg-red-500/10 text-red-400',
   running: 'bg-primary/10 text-primary',
+  downtime: 'bg-blue-500/10 text-blue-400',
   // Deliberately more alarming than "failed" - a plain red/10 badge would
   // read the same as an ordinary pull failure, which undersells this.
   ransomware: 'bg-red-600 text-white',
@@ -20,6 +21,7 @@ const LABELS = {
   unknown: 'Unknown',
   unreadable: 'Unreadable',
   running: 'Running',
+  downtime: 'Downtime',
   ransomware: 'Ransomware?',
 };
 

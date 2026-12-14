@@ -122,6 +122,24 @@ clear_notified() {
     rm -f "$ALERT_STATE_DIR/$1"
 }
 
+# Manuellt satt "vi vet att den här servern är nere"-fönster (satt via
+# nspawn-vault-web Admin, se vault_config.write_host_downtime). Dämpar
+# bara utgående notiser (Pushover/Slack/email) - aldrig errors/exit-koden
+# eller journalen (samma princip som ALERT_BACKOFF_HOURS ovan: `systemctl
+# status` ska alltid spegla verkligheten) och stoppar aldrig själva
+# pull-försöken, som fortsätter som vanligt så värden självläker så fort
+# den svarar igen. <host>/downtime: rad 1 = until (ISO-8601), rad 2 =
+# valfri anledning (ej använd här, bara i webb-UI:t). Gotcha #3 (date -d ""
+# parsar tyst till "idag" istället för att felas) - kolla tomt innan date -d.
+is_downtime_active() {
+    local f="$ETC_DIR/$1/downtime" until_str until_epoch
+    [ -f "$f" ] || return 1
+    until_str=$(sed -n '1p' "$f")
+    [ -n "$until_str" ] || return 1
+    until_epoch=$(date -d "$until_str" +%s 2>/dev/null) || return 1
+    [ "$until_epoch" -gt "$now" ]
+}
+
 now=$(date +%s)
 errors=0
 hosts_found=0
@@ -139,6 +157,8 @@ for host_dir in "$ETC_DIR"/*/; do
     host_problems=""
     host_problems_user=""
     lang=$(read_host_language "$host")
+    downtime_active=0
+    if is_downtime_active "$host"; then downtime_active=1; fi
 
     while IFS= read -r name || [ -n "$name" ]; do
         [[ "$name" =~ ^#|^$ ]] && continue
@@ -181,7 +201,9 @@ for host_dir in "$ETC_DIR"/*/; do
         if [ "$result" != "success" ] || [ "$age" -gt "$THRESHOLD_MIN" ]; then
             reason="result=${result}, age=${age}min (threshold=${THRESHOLD_MIN}min)"
             errors=$((errors+1))
-            if should_notify "$key_stale"; then
+            if [ "$downtime_active" -eq 1 ]; then
+                echo "SUPPRESSED (downtime): ${label}: ${reason}" >&2
+            elif should_notify "$key_stale"; then
                 send_alert "${label}: ${reason}"
                 host_problems="${host_problems}- ${name}: ${reason}\n"
                 if [ "$lang" = en ]; then
@@ -206,7 +228,9 @@ for host_dir in "$ETC_DIR"/*/; do
         if [ "$ransomware" = "1" ]; then
             reason="misstänkt ransomware: ${changed} ändrade filer sedan föregående snapshot"
             errors=$((errors+1))
-            if should_notify "$key_ransomware"; then
+            if [ "$downtime_active" -eq 1 ]; then
+                echo "SUPPRESSED (downtime): ${label}: ${reason}" >&2
+            elif should_notify "$key_ransomware"; then
                 send_alert "${label}: ${reason}"
                 host_problems="${host_problems}- ${name}: ${reason}\n"
                 if [ "$lang" = en ]; then

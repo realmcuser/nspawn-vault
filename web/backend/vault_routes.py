@@ -1,8 +1,9 @@
 import os
+import secrets
 
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, Header, HTTPException, Request
 from fastapi.responses import StreamingResponse, FileResponse
 from pydantic import BaseModel, Field
 from urllib.parse import unquote
@@ -15,7 +16,11 @@ import vault_ssh
 import vault_email
 import vault_archive
 import vault_audit
-from auth_routes import get_current_user, get_current_admin, get_current_admin_from_query_token, get_db
+from auth_routes import (
+    get_current_user, get_current_admin, get_current_admin_from_query_token, get_db,
+    get_system_setting, set_system_setting,
+)
+from auth_utils import get_password_hash, verify_password
 
 router = APIRouter()
 
@@ -89,6 +94,16 @@ class ExtraPathCreate(BaseModel):
     remote_path: str
 
 
+class HostDowntimeUpdate(BaseModel):
+    until: str  # ISO-8601, mandatory - see vault_config.write_host_downtime
+    reason: str = ""
+
+
+class PublicApiSettingsUpdate(BaseModel):
+    mode: Literal["closed", "key", "open"]
+    regenerate: bool = False
+
+
 _STATUS_RANK = {"ransomware": 4, "failed": 3, "unreadable": 3, "stale": 2, "unknown": 1, "ok": 0}
 
 
@@ -131,6 +146,7 @@ async def list_hosts(current_user=Depends(get_current_user)):
             "pool_used_bytes": vault_zfs.dataset_used_bytes(pool_dataset),
             "next_pull_epoch": vault_systemd.next_pull_time(host),
             "pull_running": vault_systemd.is_pull_running(host),
+            "downtime": vault_config.read_host_downtime(host) if vault_config.is_downtime_active(host) else None,
         })
     return hosts
 
@@ -180,6 +196,7 @@ async def get_host_detail(host: str, current_user=Depends(get_current_user)):
         "next_pull_epoch": vault_systemd.next_pull_time(host),
         "pull_running": vault_systemd.is_pull_running(host),
         "containers": containers,
+        "downtime": vault_config.read_host_downtime(host) if vault_config.is_downtime_active(host) else None,
     }
 
 
@@ -637,6 +654,31 @@ async def update_timer_admin(host: str, data: TimerUpdate, current_user=Depends(
     return {"host": host, "timer_enabled": data.enabled}
 
 
+@router.put("/api/admin/hosts/{host}/downtime")
+async def set_host_downtime_admin(host: str, data: HostDowntimeUpdate, current_user=Depends(get_current_admin)):
+    """Declares a maintenance window for a host known to be down (see
+    vault_config.write_host_downtime) - suppresses outbound alerts and the
+    web UI's loud stale banner for it until `until`, without stopping pull
+    attempts or changing its containers' real status."""
+    host = unquote(host)
+    if host not in vault_config.list_configured_hosts():
+        raise HTTPException(status_code=404, detail="Host not found")
+    try:
+        vault_config.write_host_downtime(host, data.until, data.reason)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    return {"host": host, "downtime": vault_config.read_host_downtime(host)}
+
+
+@router.delete("/api/admin/hosts/{host}/downtime")
+async def clear_host_downtime_admin(host: str, current_user=Depends(get_current_admin)):
+    host = unquote(host)
+    if host not in vault_config.list_configured_hosts():
+        raise HTTPException(status_code=404, detail="Host not found")
+    vault_config.clear_host_downtime(host)
+    return {"host": host, "downtime": None}
+
+
 @router.post("/api/admin/hosts/{host}/trigger-pull")
 async def trigger_pull_admin(host: str, current_user=Depends(get_current_admin)):
     """Starts a pull for this host right now instead of waiting for its
@@ -686,6 +728,7 @@ async def get_alerts_summary(current_user=Depends(get_current_user)):
     failed_hosts = []
     running_hosts = []
     ransomware_hosts = []
+    downtime_hosts = []
     for host in vault_config.list_configured_hosts():
         if vault_systemd.is_pull_running(host):
             # A fresh pull is already in progress for this host right now -
@@ -694,6 +737,16 @@ async def get_alerts_summary(current_user=Depends(get_current_user)):
             # only gets overwritten once the pull finishes). Surfaced
             # separately below instead, as a calmer "in progress" signal.
             running_hosts.append(host)
+            continue
+        if vault_config.is_downtime_active(host):
+            # Known-down host with an admin-declared maintenance window
+            # (vault_config.write_host_downtime) - don't feed its real
+            # (possibly stale/failed) status into the loud dashboard
+            # banners. check-stale.sh suppresses the matching Pushover/
+            # Slack/email notifications the same way, see its
+            # is_downtime_active(). Containers' real per-container status
+            # is still shown as-is on the host's own detail page.
+            downtime_hosts.append(host)
             continue
         statuses = []
         for container in vault_config.read_containers(host):
@@ -720,7 +773,64 @@ async def get_alerts_summary(current_user=Depends(get_current_user)):
         "failed_hosts": failed_hosts,
         "running_hosts": running_hosts,
         "ransomware_hosts": ransomware_hosts,
+        "downtime_hosts": downtime_hosts,
         "zfs_module_status": zfs_status,
         "storage_status": storage_status,
         "has_alert": bool(stale_hosts or failed_hosts or ransomware_hosts or not zfs_status["ok"] or not storage_ok),
     }
+
+
+# --- Public, unauthenticated downtime lookup (opt-in, see admin settings below) ---
+
+_PUBLIC_API_MODE_KEY = "public_downtime_api_mode"
+_PUBLIC_API_KEY_HASH_KEY = "public_downtime_api_key_hash"
+
+
+@router.get("/api/admin/settings/public-api")
+async def get_public_api_settings(current_user=Depends(get_current_admin), db=Depends(get_db)):
+    """Admin-only read of the current mode - never returns the raw API key
+    (it's hashed, same reasoning as a password: we only ever need to
+    verify it, never show it again - see update below)."""
+    mode = get_system_setting(db, _PUBLIC_API_MODE_KEY, "closed")
+    return {
+        "mode": mode,
+        "key_set": bool(get_system_setting(db, _PUBLIC_API_KEY_HASH_KEY)),
+    }
+
+
+@router.put("/api/admin/settings/public-api")
+async def update_public_api_settings(data: PublicApiSettingsUpdate, current_user=Depends(get_current_admin), db=Depends(get_db)):
+    """Controls GET /api/public/downtime, an unauthenticated-by-default-off
+    endpoint meant for an external monitoring tool (Naemon or anything
+    else) to ask "is this host's absence expected right now" without
+    needing a JWT. Three modes: closed (default - endpoint always 404s),
+    key (requires X-API-Key to match), open (no check at all - only sane
+    on a LAN-only deployment, see CLAUDE.md's deployment-target section).
+    `regenerate=true` creates a brand-new key and returns it ONCE in the
+    raw - like a GitHub PAT, it's never retrievable again after this
+    response; only a hash is stored. Losing it means generating a new one."""
+    set_system_setting(db, _PUBLIC_API_MODE_KEY, data.mode)
+    result = {"mode": data.mode, "key_set": bool(get_system_setting(db, _PUBLIC_API_KEY_HASH_KEY))}
+    if data.regenerate:
+        raw_key = secrets.token_urlsafe(32)
+        set_system_setting(db, _PUBLIC_API_KEY_HASH_KEY, get_password_hash(raw_key))
+        result["api_key"] = raw_key
+        result["key_set"] = True
+    return result
+
+
+@router.get("/api/public/downtime")
+async def get_public_downtime(x_api_key: str | None = Header(default=None), db=Depends(get_db)):
+    mode = get_system_setting(db, _PUBLIC_API_MODE_KEY, "closed")
+    if mode == "closed":
+        raise HTTPException(status_code=404)
+    if mode == "key":
+        key_hash = get_system_setting(db, _PUBLIC_API_KEY_HASH_KEY)
+        if not key_hash or not x_api_key or not verify_password(x_api_key, key_hash):
+            raise HTTPException(status_code=401, detail="Missing or invalid X-API-Key")
+    result = []
+    for host in vault_config.list_configured_hosts():
+        info = vault_config.read_host_downtime(host)
+        if info and vault_config.is_downtime_active(host):
+            result.append({"host": host, "until": info["until"], "reason": info["reason"]})
+    return result

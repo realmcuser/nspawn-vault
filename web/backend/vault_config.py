@@ -1,6 +1,7 @@
 import os
 import re
 import shutil
+from datetime import datetime, timezone
 from pathlib import Path
 
 NSPAWN_VAULT_ETC = Path("/etc/nspawn-vault")
@@ -443,6 +444,68 @@ def write_notify_conf(values: dict) -> None:
     ]
     path = NSPAWN_VAULT_ETC / "notify.conf"
     _atomic_write_text(path, "\n".join(lines), mode=0o600)
+
+
+def read_host_downtime(host: str) -> dict | None:
+    """Manually-declared "we know this host is down" maintenance window -
+    see check-stale.sh's is_downtime_active() for the engine-side mirror.
+    Suppresses outbound alert notifications (Pushover/Slack/email) and the
+    web UI's loud stale banner while active, WITHOUT changing
+    vault_state.compute_status()'s real verdict or stopping pull attempts
+    themselves (they keep trying normally, so a host that comes back early
+    self-heals with no action needed) - CLAUDE.md's "staleness logic must
+    match check-stale.sh exactly" still holds, this is a presentation/
+    notification layer on top of that, not a new status.
+    <host>/downtime: line 1 = until (ISO-8601, mandatory - no "forever"
+    option, so a forgotten downtime window can't suppress alerts forever),
+    line 2 = optional free-text reason. Returns the raw stored value even
+    if `until` has already passed - callers that care whether it's still
+    in effect should check is_downtime_active() instead."""
+    path = NSPAWN_VAULT_ETC / host / "downtime"
+    if not path.is_file():
+        return None
+    lines = path.read_text().splitlines()
+    until = lines[0].strip() if lines else ""
+    reason = lines[1].strip() if len(lines) >= 2 else ""
+    if not until:
+        return None
+    return {"until": until, "reason": reason}
+
+
+def is_downtime_active(host: str) -> bool:
+    info = read_host_downtime(host)
+    if not info:
+        return False
+    try:
+        until = datetime.fromisoformat(info["until"])
+    except ValueError:
+        return False
+    if until.tzinfo is None:
+        until = until.replace(tzinfo=timezone.utc)
+    return until > datetime.now(timezone.utc)
+
+
+def write_host_downtime(host: str, until: str, reason: str) -> None:
+    validate_hostname(host)
+    try:
+        until_dt = datetime.fromisoformat(until)
+    except ValueError:
+        raise ValueError(f"invalid until timestamp: {until!r}")
+    if until_dt.tzinfo is None:
+        until_dt = until_dt.replace(tzinfo=timezone.utc)
+    if until_dt <= datetime.now(timezone.utc):
+        raise ValueError("until must be in the future")
+    path = NSPAWN_VAULT_ETC / host / "downtime"
+    if not path.parent.is_dir():
+        raise ValueError(f"host not found: {host}")
+    reason = " ".join(reason.split())
+    _atomic_write_text(path, f"{until}\n{reason}\n")
+
+
+def clear_host_downtime(host: str) -> None:
+    validate_hostname(host)
+    path = NSPAWN_VAULT_ETC / host / "downtime"
+    path.unlink(missing_ok=True)
 
 
 def pool_name() -> str:

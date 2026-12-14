@@ -120,6 +120,21 @@ echo ""
 %systemd_postun_with_restart nspawn-vault-web.service
 
 %changelog
+* Mon Dec 14 2026 Developer <dev@example.com> - 0.1.0-41
+- Adds a per-host "downtime" maintenance window, settable from the host
+  detail page (admin-only): mutes outbound alerts and the dashboard's
+  loud stale/failed banners for a host known to be down until a mandatory
+  end time, without changing its containers' real status or affecting
+  pull attempts (mirrors engine 0.1.0-26's check-stale.sh notification
+  suppression - PUT/DELETE /api/admin/hosts/{host}/downtime write the
+  same <host>/downtime file that reads). Also adds an opt-in, unauthenticated
+  GET /api/public/downtime for external monitoring tools (e.g. Naemon) to
+  poll which hosts currently have one active, gated by a new Admin
+  setting (closed/key/open, closed by default) - a generated API key is
+  shown exactly once and only its argon2 hash is ever stored, the same
+  way a password is, since it only ever needs to be verified again, not
+  read back.
+
 * Thu Nov 12 2026 Developer <dev@example.com> - 0.1.0-40
 - Adds an "unreadable" status (vault_state.py), distinct from "unknown",
   for a container whose state JSON exists but fails to parse - mirrors

@@ -10,6 +10,7 @@ import {
   fetchAdminHosts, createHost, deleteHost, updateHostContainers, updateHostNotifySettings, updateHostTimer,
   testHostConnection, fetchVaultPublicKey, fetchAuditLog, triggerPruneNow,
   createExtraPath, testExtraPathConnection,
+  fetchPublicApiSettings, updatePublicApiSettings,
 } from '../services/api';
 
 const EMPTY_LDAP = {
@@ -60,6 +61,12 @@ const Admin = () => {
   const [testEmailTo, setTestEmailTo] = useState('');
   const [testingEmail, setTestingEmail] = useState(false);
   const [testEmailResult, setTestEmailResult] = useState(null);
+
+  const [publicApi, setPublicApi] = useState({ mode: 'closed', key_set: false });
+  const [publicApiSaving, setPublicApiSaving] = useState(false);
+  const [publicApiError, setPublicApiError] = useState(null);
+  const [newApiKey, setNewApiKey] = useState(null); // one-time raw key, shown once after regenerate
+  const [apiKeyCopied, setApiKeyCopied] = useState(false);
 
   const [hosts, setHosts] = useState([]);
   const [hostsError, setHostsError] = useState(null);
@@ -116,7 +123,7 @@ const Admin = () => {
     setLoading(true);
     setError(null);
     try {
-      const [usersData, settingsData, ldapData, gfsData, notifyData, hostsData, vaultKeyData] = await Promise.all([
+      const [usersData, settingsData, ldapData, gfsData, notifyData, hostsData, vaultKeyData, publicApiData] = await Promise.all([
         fetchUsers(),
         fetchAdminSettings(),
         fetchLdapSettings(),
@@ -124,9 +131,11 @@ const Admin = () => {
         fetchAdminNotifySettings(),
         fetchAdminHosts(),
         fetchVaultPublicKey(),
+        fetchPublicApiSettings(),
       ]);
       setUsers(usersData);
       setSettings(settingsData);
+      setPublicApi(publicApiData);
       // Unlike the internal build tool page this was adapted from, bind_password here is
       // never blanked — the backend returns a "********" sentinel (not the
       // real value) when a password is set, and PUT leaves the stored value
@@ -235,6 +244,41 @@ const Admin = () => {
     } finally {
       setPruneTriggering(false);
     }
+  };
+
+  const handlePublicApiModeChange = async (mode) => {
+    setPublicApiSaving(true);
+    setPublicApiError(null);
+    try {
+      const result = await updatePublicApiSettings(mode, false);
+      setPublicApi(result);
+    } catch (err) {
+      setPublicApiError(err.message);
+    } finally {
+      setPublicApiSaving(false);
+    }
+  };
+
+  const handleRegenerateApiKey = async () => {
+    setPublicApiSaving(true);
+    setPublicApiError(null);
+    setNewApiKey(null);
+    try {
+      const result = await updatePublicApiSettings(publicApi.mode, true);
+      setPublicApi({ mode: result.mode, key_set: result.key_set });
+      setNewApiKey(result.api_key);
+    } catch (err) {
+      setPublicApiError(err.message);
+    } finally {
+      setPublicApiSaving(false);
+    }
+  };
+
+  const handleCopyApiKey = async () => {
+    if (!newApiKey) return;
+    await navigator.clipboard.writeText(newApiKey);
+    setApiKeyCopied(true);
+    setTimeout(() => setApiKeyCopied(false), 2000);
   };
 
   const handleNotifySave = async () => {
@@ -1197,6 +1241,72 @@ const Admin = () => {
             )}
           </div>
         </div>
+      </div>
+
+      {/* Public downtime API */}
+      <div className="bg-surface border border-border rounded-xl p-6">
+        <h3 className="text-lg font-semibold text-white mb-4 flex items-center gap-2">
+          <KeyRound className="w-5 h-5" />
+          {t('admin.publicApi.title')}
+        </h3>
+        <p className="text-sm text-text-muted mb-4">{t('admin.publicApi.description')}</p>
+
+        {publicApiError && (
+          <div className="mb-4 p-3 bg-red-500/10 border border-red-500/20 rounded-lg text-red-400 text-sm flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0" />{publicApiError}
+          </div>
+        )}
+
+        <div className="flex items-center gap-2 mb-4">
+          {['closed', 'key', 'open'].map((mode) => (
+            <button
+              key={mode}
+              onClick={() => handlePublicApiModeChange(mode)}
+              disabled={publicApiSaving}
+              className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors disabled:opacity-50 ${
+                publicApi.mode === mode
+                  ? 'bg-primary text-white'
+                  : 'bg-surface-hover hover:bg-border text-text'
+              }`}
+            >
+              {t(`admin.publicApi.mode.${mode}`)}
+            </button>
+          ))}
+        </div>
+        <p className="text-xs text-text-muted mb-4">{t(`admin.publicApi.mode.${publicApi.mode}Hint`)}</p>
+
+        {publicApi.mode === 'key' && (
+          <div>
+            <button
+              onClick={handleRegenerateApiKey}
+              disabled={publicApiSaving}
+              className="flex items-center gap-2 px-4 py-2 bg-surface-hover hover:bg-border disabled:opacity-50 text-text rounded-lg text-sm font-medium transition-colors"
+            >
+              <KeyRound className="w-4 h-4" />
+              {publicApi.key_set ? t('admin.publicApi.regenerate') : t('admin.publicApi.generate')}
+            </button>
+            {newApiKey && (
+              <div className="mt-3 p-3 bg-yellow-500/10 border border-yellow-500/20 rounded-lg">
+                <p className="text-xs text-yellow-400 mb-2">{t('admin.publicApi.shownOnce')}</p>
+                <div className="flex items-center gap-2">
+                  <code className="flex-1 text-xs font-mono text-text bg-background rounded px-2 py-1.5 overflow-x-auto">
+                    {newApiKey}
+                  </code>
+                  <button
+                    onClick={handleCopyApiKey}
+                    className="flex items-center gap-1 px-2 py-1.5 bg-surface-hover hover:bg-border text-text rounded text-xs font-medium transition-colors shrink-0"
+                  >
+                    {apiKeyCopied ? <Check className="w-3.5 h-3.5 text-green-400" /> : <Copy className="w-3.5 h-3.5" />}
+                    {apiKeyCopied ? t('admin.hosts.copied') : t('admin.hosts.copy')}
+                  </button>
+                </div>
+              </div>
+            )}
+            {!newApiKey && publicApi.key_set && (
+              <p className="text-xs text-text-muted mt-2">{t('admin.publicApi.keySet')}</p>
+            )}
+          </div>
+        )}
       </div>
 
       {/* LDAP Settings */}

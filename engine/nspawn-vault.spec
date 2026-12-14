@@ -109,6 +109,17 @@ echo ""
 %systemd_postun_with_restart nspawn-vault-check.timer nspawn-vault-prune.timer
 
 %changelog
+* Mon Dec 14 2026 Developer <dev@example.com> - 0.1.0-26
+- Adds a manually-declared "downtime" window per source host
+  (check-stale.sh's is_downtime_active(), reading <host>/downtime -
+  written via the new web Admin control, see nspawn-vault-web 0.1.0-41)
+  for a host known to be down (e.g. offline hardware). Suppresses the
+  Pushover/Slack/email notifications check-stale.sh would otherwise send
+  while active, without stopping pull attempts (they keep trying as
+  normal, so the host self-heals the moment it's reachable again) and
+  without changing the exit code/journal output, which still reflect
+  reality the same way ALERT_BACKOFF_HOURS already does.
+
 * Thu Nov 12 2026 Developer <dev@example.com> - 0.1.0-25
 - Fixes pull.sh's/pull-extra.sh's fail() writing invalid JSON to the state
   file whenever the captured command output it folds in (ssh/rsync/zfs
