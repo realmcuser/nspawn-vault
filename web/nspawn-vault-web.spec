@@ -120,6 +120,15 @@ echo ""
 %systemd_postun_with_restart nspawn-vault-web.service
 
 %changelog
+* Thu Dec 17 2026 Developer <dev@example.com> - 0.1.0-42
+- Fixes an expired per-host downtime record (<host>/downtime past its
+  `until`) being invisible in the UI - GET host-detail only ever returned
+  it while still active, so a stale file just sat on disk with no way to
+  see or clear it short of SSH (found live on pitea1-csrv). Adds a
+  separate downtime_expired field (the existing downtime field keeps
+  driving the dashboard badge, unchanged) and a muted "Clear" card on the
+  host detail page reusing the existing clear-downtime endpoint.
+
 * Mon Dec 14 2026 Developer <dev@example.com> - 0.1.0-41
 - Adds a per-host "downtime" maintenance window, settable from the host
   detail page (admin-only): mutes outbound alerts and the dashboard's
@@ -198,7 +207,7 @@ echo ""
   the bare public key (for pasting into cockpit-nspawn's own "Enable pull
   backup" toggle, which builds the forced-command authorized_keys line
   itself) and the full, pre-built authorized_keys_line (restrict,command=
-  "/usr/local/lib/nspawn-pull/dispatch.sh" + the key, for a manual install
+  "/usr/libexec/nspawn-pull/dispatch.sh" + the key, for a manual install
   that doesn't use the toggle). Previously only handed out the bare key
   for both paths - found live that this invites pasting the bare key
   straight into a source host's authorized_keys with no restrict= wrapper

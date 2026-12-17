@@ -53,20 +53,23 @@ section 7), not built yet.
 
 ## Install
 
-On the source host, as root:
+On the source host, as root. (Moved from `/usr/local/lib/nspawn-pull/` to
+`/usr/libexec/nspawn-pull/` 2026-12-17 - github.com/realmcuser/cockpit-nspawn
+issue #2. A host set up before that date still works via a compat symlink
+at the old `dispatch.sh` path; use the new path for a fresh setup.)
 
 ```bash
-mkdir -p /usr/local/lib/nspawn-pull
-cp dispatch.sh pre-snapshot.sh snapshot-db.sh list-capabilities.sh restore-after-backup.sh /usr/local/lib/nspawn-pull/
-chmod 755 /usr/local/lib/nspawn-pull/dispatch.sh \
-          /usr/local/lib/nspawn-pull/pre-snapshot.sh \
-          /usr/local/lib/nspawn-pull/snapshot-db.sh \
-          /usr/local/lib/nspawn-pull/list-capabilities.sh \
-          /usr/local/lib/nspawn-pull/restore-after-backup.sh
+mkdir -p /usr/libexec/nspawn-pull
+cp dispatch.sh pre-snapshot.sh snapshot-db.sh list-capabilities.sh restore-after-backup.sh /usr/libexec/nspawn-pull/
+chmod 755 /usr/libexec/nspawn-pull/dispatch.sh \
+          /usr/libexec/nspawn-pull/pre-snapshot.sh \
+          /usr/libexec/nspawn-pull/snapshot-db.sh \
+          /usr/libexec/nspawn-pull/list-capabilities.sh \
+          /usr/libexec/nspawn-pull/restore-after-backup.sh
 
 # Trust the vault's key, forced through dispatch.sh - replace with the
 # real public key from /root/.ssh/nspawn-vault.pub on the vault:
-echo 'restrict,command="/usr/local/lib/nspawn-pull/dispatch.sh" ssh-ed25519 AAAA... root@vault.example.com' \
+echo 'restrict,command="/usr/libexec/nspawn-pull/dispatch.sh" ssh-ed25519 AAAA... root@vault.example.com' \
     >> /root/.ssh/authorized_keys
 
 # Only if this container has a DB to dump:

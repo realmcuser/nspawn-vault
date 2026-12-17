@@ -29,7 +29,7 @@ isn't available for free anymore) is unresolved and needs deciding once
 the UI actually starts getting built.
 
 The source side (dispatcher + authorized_keys in
-`/usr/local/lib/nspawn-pull/` on the nspawn host, unchanged today) stays
+`/usr/libexec/nspawn-pull/` on the nspawn host, unchanged today) stays
 tied to the cockpit-nspawn packaging, though — see "Source side in
 cockpit-nspawn (toggle)" below. It's only the vault's OWN admin surface
 that becomes standalone.
@@ -183,8 +183,8 @@ snapshot`). Button to start the restore flow.
 In `MachineActions.jsx` or `BackupDialog.jsx`: a checkbox/toggle *"Enable
 pull backup from the vault"* that:
 
-1. Installs `/usr/local/lib/nspawn-pull/dispatch.sh`
-2. Installs `/usr/local/lib/nspawn-pull/snapshot-db.sh`
+1. Installs `/usr/libexec/nspawn-pull/dispatch.sh`
+2. Installs `/usr/libexec/nspawn-pull/snapshot-db.sh`
 3. Adds the forced-command line to `/root/.ssh/authorized_keys`
 4. Shows the vault's public key for the user to paste onto the vault
 

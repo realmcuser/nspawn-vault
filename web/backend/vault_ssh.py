@@ -7,8 +7,12 @@ SSH_PUBLIC_KEY = Path(f"{SSH_KEY}.pub")
 CONNECT_TIMEOUT = 10
 
 # Matches source-host/README.md's install path exactly - this is what the
-# forced-command authorized_keys line restricts the vault's key to.
-DISPATCH_SCRIPT_PATH = "/usr/local/lib/nspawn-pull/dispatch.sh"
+# forced-command authorized_keys line restricts the vault's key to. Moved
+# from /usr/local/lib/nspawn-pull/ 2026-12-17 (github.com/realmcuser/
+# cockpit-nspawn issue #2) - only affects what NEW setup instructions show;
+# an already-configured host's authorized_keys line at the old path still
+# works via a compat symlink, so there's nothing to migrate server-side.
+DISPATCH_SCRIPT_PATH = "/usr/libexec/nspawn-pull/dispatch.sh"
 
 NSPAWN_VAULT_ETC = Path("/etc/nspawn-vault")
 

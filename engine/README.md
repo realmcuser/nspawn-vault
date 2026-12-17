@@ -12,7 +12,7 @@ RPM install, SSH key setup, and a full pull cycle against a production nspawn ho
 
 ## Architecture
 
-**Source host** (nspawn-cockpit, `/usr/local/lib/nspawn-pull/`):
+**Source host** (nspawn-cockpit, `/usr/libexec/nspawn-pull/`):
 `dispatch.sh`, `snapshot-db.sh`, `restore-after-backup.sh` - a forced SSH command
 that only ever runs a whitelisted set of operations for the vault's key.
 
@@ -31,7 +31,7 @@ ever run the forced dispatcher command, nothing else.
 - AlmaLinux 10 (or another EL10 derivative) for the vault host
 - A dedicated block device for the ZFS pool (e.g. `/dev/vdb`)
 - One or more nspawn-cockpit hosts already reachable over SSH, with
-  `/usr/local/lib/nspawn-pull/dispatch.sh` installed (currently manual - a toggle in
+  `/usr/libexec/nspawn-pull/dispatch.sh` installed (currently manual - a toggle in
   cockpit-nspawn itself is planned but not built yet)
 
 ## Setup
@@ -87,7 +87,7 @@ On every nspawn-cockpit host this vault should pull from, append the public key 
 a forced, restricted command:
 
 ```bash
-echo 'restrict,command="/usr/local/lib/nspawn-pull/dispatch.sh" '"$(cat /root/.ssh/nspawn-vault.pub)" \
+echo 'restrict,command="/usr/libexec/nspawn-pull/dispatch.sh" '"$(cat /root/.ssh/nspawn-vault.pub)" \
     >> /root/.ssh/authorized_keys
 ```
 

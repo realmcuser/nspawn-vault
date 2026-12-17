@@ -140,10 +140,10 @@ It is **not enough on its own** - the source host itself needs three things
 installed before a pull can succeed, none of which this app can do for you:
 
 - `dispatch.sh` + `snapshot-db.sh` + `restore-after-backup.sh` at
-  `/usr/local/lib/nspawn-pull/` on the source host - the forced-command
+  `/usr/libexec/nspawn-pull/` on the source host - the forced-command
   dispatcher. See `../source-host/README.md` in this repo for what each one
   does and how they were verified.
-- A `restrict,command="/usr/local/lib/nspawn-pull/dispatch.sh"` line in the
+- A `restrict,command="/usr/libexec/nspawn-pull/dispatch.sh"` line in the
   source host's `/root/.ssh/authorized_keys`, carrying *this vault's* public
   key (`/root/.ssh/nspawn-vault.pub` on the vault host). There's no "copy
   public key" button in this UI yet - copy it by hand for now.

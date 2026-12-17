@@ -65,6 +65,12 @@ The source server only gets two additions:
 
 ## 3. Source side (minimal, read-only)
 
+> `/usr/libexec/nspawn-pull/` since 2026-12-17 (was `/usr/local/lib/nspawn-pull/`
+> - github.com/realmcuser/cockpit-nspawn issue #2). A host configured
+> before that date keeps working via a compat symlink at the old
+> `dispatch.sh` path - nobody's `authorized_keys` gets rewritten
+> automatically. New setups use the path below directly.
+
 ### 3.1 Backup user + key
 
 Create a dedicated user (or reuse root but lock the key down hard - the
@@ -74,12 +80,12 @@ turns off agent/port/X11 forwarding and pty.
 `/home/nspawn-pull/.ssh/authorized_keys` (or root's, locked down):
 
 ```
-restrict,command="/usr/local/lib/nspawn-pull/dispatch.sh" ssh-ed25519 AAAA...vault's-public-key... nspawn-pull@vault
+restrict,command="/usr/libexec/nspawn-pull/dispatch.sh" ssh-ed25519 AAAA...vault's-public-key... nspawn-pull@vault
 ```
 
 ### 3.2 Dispatcher (whitelist)
 
-`/usr/local/lib/nspawn-pull/dispatch.sh` - only lets two commands through:
+`/usr/libexec/nspawn-pull/dispatch.sh` - only lets two commands through:
 
 ```bash
 #!/bin/bash
@@ -94,7 +100,7 @@ case "$cmd" in
         case "$name" in
             */*|*..*|"") echo "bad name" >&2; exit 1 ;;
         esac
-        exec /usr/local/lib/nspawn-pull/snapshot-db.sh "$name"
+        exec /usr/libexec/nspawn-pull/snapshot-db.sh "$name"
         ;;
     "rsync --server --sender"*)
         # rrsync reads SSH_ORIGINAL_COMMAND itself and forces read-only
@@ -113,7 +119,7 @@ esac
 
 ### 3.3 Application-consistent DB dump (local, the password stays put)
 
-`/usr/local/lib/nspawn-pull/snapshot-db.sh` - runs mysqldump *inside* the
+`/usr/libexec/nspawn-pull/snapshot-db.sh` - runs mysqldump *inside* the
 container, exactly like the existing `mysqldumpBlock()`, but the password
 lives in a local mode-600 file on the source server and is never sent from
 the vault:
@@ -147,7 +153,7 @@ rsync pull. No DB password ever leaves the source server.
 > instead. mysqldump is simpler and gives logical consistency for InnoDB -
 > start there, optimize if needed.
 
-Alongside this MariaDB-specific dump, `/usr/local/lib/nspawn-pull/pre-snapshot.sh`
+Alongside this MariaDB-specific dump, `/usr/libexec/nspawn-pull/pre-snapshot.sh`
 offers the same "run something inside the container before the pull, via
 `systemd-run --machine=`, password/command never leaves this host" shape
 generically, driven by an operator-authored command in
