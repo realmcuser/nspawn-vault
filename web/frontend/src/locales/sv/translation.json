@@ -75,6 +75,8 @@
     "downtimeSet": "Sätt downtime",
     "downtimeClear": "Avsluta downtime",
     "downtimeActiveUntil": "Downtime aktiverat till {{until}} - larm (Pushover/Slack/e-post) och den högljudda statusbannern är dämpade för den här servern tills dess. Pullar fortsätter som vanligt i bakgrunden.",
+    "downtimeExpiredUntil": "Utgången downtime (var till {{until}}) - gäller inte längre, bara kvarliggande. Går bra att rensa.",
+    "downtimeClearExpired": "Rensa",
     "downtimeModalTitle": "Sätt downtime",
     "downtimeHint": "Dämpar larm och den högljudda statusbannern för den här servern fram till angiven tidpunkt - ändrar inte den faktiska statusen för containrarna, och stoppar inte pull-försöken (de fortsätter och självläker om servern kommer tillbaka tidigare).",
     "downtimeUntilLabel": "Till och med",

@@ -75,6 +75,8 @@
     "downtimeSet": "Set downtime",
     "downtimeClear": "End downtime",
     "downtimeActiveUntil": "Downtime active until {{until}} - alerts (Pushover/Slack/email) and the loud status banner are muted for this host until then. Pulls keep running as normal in the background.",
+    "downtimeExpiredUntil": "Expired downtime record (was until {{until}}) - no longer in effect, just left over. Safe to clear.",
+    "downtimeClearExpired": "Clear",
     "downtimeModalTitle": "Set downtime",
     "downtimeHint": "Mutes alerts and the loud status banner for this host until the given time - doesn't change the containers' actual status, and doesn't stop pull attempts (they keep running and self-heal if the host comes back early).",
     "downtimeUntilLabel": "Until",

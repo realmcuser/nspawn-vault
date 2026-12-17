@@ -190,13 +190,25 @@ async def get_host_detail(host: str, current_user=Depends(get_current_user)):
             "is_extra_path": container in extra_paths,
         })
 
+    raw_downtime = vault_config.read_host_downtime(host)
+    downtime_active = vault_config.is_downtime_active(host)
     return {
         "host": host,
         "host_shortname": host.split(".")[0],
         "next_pull_epoch": vault_systemd.next_pull_time(host),
         "pull_running": vault_systemd.is_pull_running(host),
         "containers": containers,
-        "downtime": vault_config.read_host_downtime(host) if vault_config.is_downtime_active(host) else None,
+        "downtime": raw_downtime if downtime_active else None,
+        # A downtime record whose `until` has passed but hasn't been
+        # cleared - the file is still sitting on disk (see
+        # vault_config.clear_host_downtime), just never surfaced
+        # anywhere, so there was no way to spot or remove it short of
+        # SSH-ing in. Kept separate from "downtime" above (rather than
+        # just dropping the is_downtime_active() guard there) because
+        # that field also drives the dashboard's status badge - showing
+        # it unconditionally would make every host with any downtime
+        # history forever display "Downtime" on the dashboard.
+        "downtime_expired": raw_downtime if (raw_downtime and not downtime_active) else None,
     }
 
 

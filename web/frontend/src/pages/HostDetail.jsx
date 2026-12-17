@@ -223,6 +223,28 @@ const HostDetail = () => {
               </div>
             </div>
           )}
+          {/* downtime_expired: a past downtime window whose file was never cleared -
+              harmless (is_downtime_active() already ignores it), but otherwise
+              invisible and only removable by SSH-ing in and deleting it by hand. */}
+          {detail?.downtime_expired && (
+            <div className="mt-3 p-3 rounded-lg text-sm flex items-start gap-2 bg-gray-500/10 border border-gray-500/20 text-gray-400">
+              <MoonStar className="w-4 h-4 shrink-0 mt-0.5" />
+              <div>
+                <p>{t('host.downtimeExpiredUntil', { until: formatTimestamp(detail.downtime_expired.until) })}</p>
+                {detail.downtime_expired.reason && <p className="text-gray-400/80 mt-0.5">{detail.downtime_expired.reason}</p>}
+                {isAdmin && (
+                  <button
+                    onClick={handleClearDowntime}
+                    disabled={clearingDowntime}
+                    className="mt-1.5 inline-flex items-center gap-1 px-2 py-1 bg-surface-hover hover:bg-border disabled:opacity-50 text-text rounded text-xs font-medium transition-colors"
+                  >
+                    {clearingDowntime ? <Loader2 className="w-3 h-3 animate-spin" /> : <X className="w-3 h-3" />}
+                    {t('host.downtimeClearExpired')}
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
         </div>
         {isAdmin && detail && (
           <div className="flex items-center gap-2 shrink-0">
